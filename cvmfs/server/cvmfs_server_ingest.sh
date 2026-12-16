@@ -119,6 +119,8 @@ cvmfs_server_ingest() {
   local create_catalog=false
   local fast_delete=false
   local tolerate_missing_hardlinks=false
+  local allow_special_files=false
+  local allow_setuid=false
   local gc_db=""
 
   local force_native=0
@@ -178,6 +180,12 @@ cvmfs_server_ingest() {
         ;;
       -m | --tolerate-missing-hardlinks )
         tolerate_missing_hardlinks=true
+        ;;
+      --allow-special-files )
+        allow_special_files=true
+        ;;
+      --allow-setuid )
+        allow_setuid=true
         ;;
     esac
     shift
@@ -508,6 +516,14 @@ cvmfs_server_ingest() {
 
   if [ "$tolerate_missing_hardlinks" = true ]; then
     ingest_command="$ingest_command -m"
+  fi
+
+  if [ "$allow_special_files" = true ]; then
+    ingest_command="$ingest_command -S"
+  fi
+
+  if [ "$allow_setuid" = true ]; then
+    ingest_command="$ingest_command -Z"
   fi
 
   if [ ! x"$gc_db" = "x" ]; then

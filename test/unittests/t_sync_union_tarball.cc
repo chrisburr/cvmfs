@@ -327,4 +327,65 @@ TEST_F(T_SyncUnionTarball, AcceptsEmptyInput) {
   EXPECT_EQ(0, m_sync_mediator_->n_reg);
 }
 
+TEST_F(T_SyncUnionTarball, SpecialFilesNeedToBeAllowed) {
+  const mode_t types[] = {AE_IFCHR, AE_IFBLK, AE_IFIFO};
+  for (unsigned i = 0; i < sizeof(types) / sizeof(types[0]); ++i) {
+    SCOPED_TRACE(types[i]);
+    std::vector<TarMember> members;
+    members.push_back(TarMember("special", types[i], 0644));
+    const std::string tar_filename = WriteTarFile(BuildTar(members));
+
+    publish::MockSyncMediator rejecting_mediator;
+    publish::SyncUnionTarball rejecting(&rejecting_mediator, "", tar_filename,
+                                        "base", -1u, -1u, "", false);
+    EXPECT_TRUE(rejecting.Initialize());
+    EXPECT_THROW(rejecting.Traverse(), std::runtime_error);
+
+    publish::MockSyncMediator mediator;
+    publish::SyncUnionTarball sync_union(
+        &mediator, "", tar_filename, "base", -1u, -1u, "", false, false, "///",
+        false, true /* allow_special_files */, false /* allow_setid */);
+    EXPECT_TRUE(sync_union.Initialize());
+    sync_union.Traverse();
+    EXPECT_EQ(1, mediator.n_lnk);
+  }
+}
+
+TEST_F(T_SyncUnionTarball, SetidFilesNeedToBeAllowed) {
+  const mode_t modes[] = {04755, 02755, 06755};
+  for (unsigned i = 0; i < sizeof(modes) / sizeof(modes[0]); ++i) {
+    SCOPED_TRACE(modes[i]);
+    std::vector<TarMember> members;
+    members.push_back(TarMember("file", AE_IFREG, modes[i]));
+    const std::string tar_filename = WriteTarFile(BuildTar(members));
+
+    publish::MockSyncMediator rejecting_mediator;
+    publish::SyncUnionTarball rejecting(&rejecting_mediator, "", tar_filename,
+                                        "base", -1u, -1u, "", false);
+    EXPECT_TRUE(rejecting.Initialize());
+    EXPECT_THROW(rejecting.Traverse(), std::runtime_error);
+
+    publish::MockSyncMediator mediator;
+    publish::SyncUnionTarball sync_union(
+        &mediator, "", tar_filename, "base", -1u, -1u, "", false, false, "///",
+        false, false /* allow_special_files */, true /* allow_setid */);
+    EXPECT_TRUE(sync_union.Initialize());
+    sync_union.Traverse();
+    EXPECT_EQ(1, mediator.n_reg);
+  }
+}
+
+// The setgid bit on directories is common, e.g. on shared build areas
+TEST_F(T_SyncUnionTarball, AcceptsSetgidDirectories) {
+  std::vector<TarMember> members;
+  members.push_back(TarMember("dir/", AE_IFDIR, 02775));
+  members.push_back(TarMember("dir/file", AE_IFREG, 0755));
+  const std::string tar_filename = WriteTarFile(BuildTar(members));
+  publish::SyncUnionTarball sync_union(m_sync_mediator_.get(), "", tar_filename,
+                                       "base", -1u, -1u, "", false);
+  EXPECT_TRUE(sync_union.Initialize());
+  sync_union.Traverse();
+  EXPECT_EQ(1, m_sync_mediator_->n_reg);
+}
+
 }  // namespace

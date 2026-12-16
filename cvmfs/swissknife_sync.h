@@ -39,6 +39,8 @@ struct SyncParameters {
       , enable_mtime_ns(false)
       , fast_delete(false)
       , tolerate_missing_hardlinks(false)
+      , allow_special_files(false)
+      , allow_setid(false)
       , external_data(false)
       , direct_io(false)
       , voms_authz(false)
@@ -94,6 +96,8 @@ struct SyncParameters {
   bool enable_mtime_ns;
   bool fast_delete;
   bool tolerate_missing_hardlinks;
+  bool allow_special_files;
+  bool allow_setid;
   bool external_data;
   bool direct_io;
   bool voms_authz;

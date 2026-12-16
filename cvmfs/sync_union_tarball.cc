@@ -5,6 +5,7 @@
 #include "sync_union_tarball.h"
 
 #include <pthread.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cassert>
@@ -39,7 +40,9 @@ SyncUnionTarball::SyncUnionTarball(AbstractSyncMediator *mediator,
                                    const bool create_catalog_on_root,
                                    const bool fast_delete,
                                    const std::string &path_delimiter,
-                                   const bool tolerate_missing_hardlinks)
+                                   const bool tolerate_missing_hardlinks,
+                                   const bool allow_special_files,
+                                   const bool allow_setid)
     : SyncUnion(mediator, rdonly_path, "", "")
     , src(NULL)
     , entry_(NULL)
@@ -52,6 +55,8 @@ SyncUnionTarball::SyncUnionTarball(AbstractSyncMediator *mediator,
     , fast_delete_(fast_delete)
     , path_delimiter_(path_delimiter)
     , tolerate_missing_hardlinks_(tolerate_missing_hardlinks)
+    , allow_special_files_(allow_special_files)
+    , allow_setid_(allow_setid)
     , read_archive_signal_(new Signal) { }
 
 SyncUnionTarball::~SyncUnionTarball() {
@@ -250,6 +255,7 @@ void SyncUnionTarball::ProcessArchiveEntry(struct archive_entry *entry) {
           "allowed",
           archive_entry_pathname(entry));
   }
+  CheckAllowedEntry(entry);
 
   const std::string complete_path = base_directory_ != "/"
                                         ? MakeCanonicalPath(base_directory_
@@ -394,6 +400,29 @@ bool SyncUnionTarball::HasEndOfArchiveMarker() const {
   if (archive_format(src) == ARCHIVE_FORMAT_EMPTY)
     return true;
   return archive_filter_bytes(src, 0) > archive_read_header_position(src);
+}
+
+/**
+ * Device nodes, FIFOs, sockets and setuid/setgid files are only needed for
+ * e.g. container images, so they have to be explicitly allowed.  The setgid
+ * bit on directories only makes new entries inherit the group and is accepted.
+ */
+void SyncUnionTarball::CheckAllowedEntry(struct archive_entry *entry) const {
+  const mode_t type = archive_entry_filetype(entry);
+  if (!allow_special_files_
+      && (type == AE_IFCHR || type == AE_IFBLK || type == AE_IFIFO
+          || type == AE_IFSOCK)) {
+    PANIC(kLogStderr,
+          "Refusing special file '%s' (devices, FIFOs and sockets need "
+          "--allow-special-files)",
+          archive_entry_pathname(entry));
+  }
+  const mode_t mode = archive_entry_mode(entry);
+  if (!allow_setid_ && (type != AE_IFDIR) && (mode & (S_ISUID | S_ISGID))) {
+    PANIC(kLogStderr,
+          "Refusing setuid/setgid file '%s' (mode %o, needs --allow-setuid)",
+          archive_entry_pathname(entry), mode & 07777);
+  }
 }
 
 void SyncUnionTarball::PostUpload() {

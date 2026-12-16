@@ -106,6 +106,12 @@ int swissknife::Ingest::Main(const swissknife::ArgumentList &args) {
   if (args.find('m') != args.end()) {
     params.tolerate_missing_hardlinks = true;
   }
+  if (args.find('S') != args.end()) {
+    params.allow_special_files = true;
+  }
+  if (args.find('Z') != args.end()) {
+    params.allow_setid = true;
+  }
   shash::Algorithms hash_algorithm = shash::kSha1;
   if (args.find('e') != args.end()) {
     hash_algorithm = shash::ParseHashAlgorithm(*args.find('e')->second);
@@ -223,7 +229,8 @@ int swissknife::Ingest::Main(const swissknife::ArgumentList &args) {
   publish::SyncUnion *sync = new publish::SyncUnionTarball(
       &mediator, params.dir_rdonly, params.tar_file, params.base_directory,
       params.uid, params.gid, params.to_delete, create_catalog,
-      params.fast_delete, "///", params.tolerate_missing_hardlinks);
+      params.fast_delete, "///", params.tolerate_missing_hardlinks,
+      params.allow_special_files, params.allow_setid);
 
   if (!sync->Initialize()) {
     LogCvmfs(kLogCvmfs, kLogStderr,

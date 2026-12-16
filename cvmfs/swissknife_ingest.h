@@ -52,6 +52,10 @@ class Ingest : public Command {
     r.push_back(Parameter::Switch(
         'm', "tolerate hardlinks whose target is missing from the tarball "
              "(materialize an empty file with a warning instead of aborting)"));
+    r.push_back(Parameter::Switch(
+        'S', "allow devices, FIFOs and sockets in the tarball"));
+    r.push_back(
+        Parameter::Switch('Z', "allow setuid and setgid files in the tarball"));
     r.push_back(Parameter::Optional(
         'Q', "GC SQLite database: read pending paths and delete them"));
     r.push_back(Parameter::Optional(

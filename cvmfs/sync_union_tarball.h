@@ -36,7 +36,9 @@ class SyncUnionTarball : public SyncUnion {
                    const bool create_catalog_on_root,
                    const bool fast_delete = false,
                    const std::string &path_delimiter = ":",
-                   const bool tolerate_missing_hardlinks = false);
+                   const bool tolerate_missing_hardlinks = false,
+                   const bool allow_special_files = false,
+                   const bool allow_setid = false);
 
   ~SyncUnionTarball();
 
@@ -83,6 +85,14 @@ class SyncUnionTarball : public SyncUnion {
   /// ingestion (used by ducc for OCI image layers that may contain cross-layer
   /// hardlinks)
   const bool tolerate_missing_hardlinks_;
+  /**
+   * Accept character and block devices, FIFOs and sockets from the archive
+   */
+  const bool allow_special_files_;
+  /**
+   * Accept files with the setuid or setgid bit from the archive
+   */
+  const bool allow_setid_;
   std::set<std::string>
       know_directories_;  ///< directory that we know already exist
 
@@ -143,6 +153,7 @@ class SyncUnionTarball : public SyncUnion {
   std::string SanitizePath(const std::string &path);
   static bool HasDotComponent(const std::string &path);
   bool HasEndOfArchiveMarker() const;
+  void CheckAllowedEntry(struct archive_entry *entry) const;
 };  // class SyncUnionTarball
 
 }  // namespace publish

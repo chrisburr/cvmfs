@@ -1442,6 +1442,8 @@ Supported Commands:
                   [-m tolerate hardlinks whose target is missing from the
                       tarball; materialize an empty file with a warning
                       instead of aborting]
+                  [--allow-special-files allow devices, FIFOs and sockets]
+                  [--allow-setuid allow setuid and setgid files]
                   [--gc-db <path to GC SQLite database>]
                   <fully qualified name>
                   Extract the content of the tarfile inside the base directory,
